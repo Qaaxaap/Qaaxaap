@@ -18,25 +18,27 @@ Rust and C++ for the layer below the desktop: shell prompts, Wayland compositors
 
 ## Projects
 
-**[powerlevel11k](https://github.com/Qaaxaap/powerlevel11k)** is a prompt engine that continues powerlevel10k. It uses Rust and ships under LGPL-3.0. It is not a shell theme. The engine owns a pty, proxies bytes untouched, and fills the header in itself, so one theme runs on zsh, bash, fish and pwsh. It has more than 80 built-in segments that match p10k's, a KDL v2 theme language, and three icon tiers. Git status runs on a background thread.
+**[powerlevel11k](https://github.com/Qaaxaap/powerlevel11k)** is a prompt engine that continues powerlevel10k. It uses Rust and ships under LGPL-3.0. It is not a shell theme. The engine owns a pty and acts as a transparent proxy, so one theme runs on zsh, bash, fish and pwsh. It has more than 80 built-in segments that match p10k's, a KDL v2 theme language, and three icon tiers.
 
-The engine is feature-complete and in daily use, but still in development, so the config language can change. Four presets (`lean`, `classic`, `rainbow`, `pure`) start a theme without a config file. `p11k configure` writes one.
+Geometry rests on a zero-width prompt-ready signal. The shell's prompt string carries `OSC 1337;p11k;p` after the blank rows that the header needs. The engine paints into those rows when the signal arrives. It never parses ANSI out of the pty stream. It never touches user input, so completion, history and vi mode keep the shell's own line editor.
+
+The workspace holds three crates. `p11k-engine` hosts the pty and renders, `p11k-gitstatus` tracks repository state, and `p11k-d` is a daemon that speaks gitstatusd's protocol. Every segment sits behind one trait and one registry, so a new segment is one implementation.
+
+Tests run against a real terminal. The visual suite drives a pty, types a command and compares frames. The gitstatus crate has differential tests against gitstatusd. CI builds and tests x86_64 and aarch64 Linux.
 
 ```mermaid
 flowchart LR
   t["terminal"] --> e["p11k engine<br/>pty host · transparent proxy"]
   e -->|spawns inside the pty| s["theme-less shell<br/>zsh · bash · fish · pwsh"]
-  s -->|"renders a prompt skeleton<br/>(placeholders)"| e
-  e -->|"fills in the real header"| t
+  s -->|"prompt string carries OSC 1337;p11k;p"| e
+  e -->|"paints the header into the blank rows"| t
 ```
-
-The engine does not parse ANSI out of the pty stream. It does not touch user input. The input line stays the shell's own line editor, so completion, history and vi mode keep their geometry.
 
 I also wrote two front-ends for tuack-ng. [**Tuack-GUI**](https://github.com/tuackng/Tuack-GUI) sets problems. [**tuack-vscode**](https://github.com/Qaaxaap/tuack-vscode) drives tuack-ng from VS Code and VSCodium over JSON-RPC.
 
 | Repository | What it is | Stack |
 | :--- | :--- | :--- |
-| [**powerlevel11k**](https://github.com/Qaaxaap/powerlevel11k) ![stars](https://img.shields.io/github/stars/Qaaxaap/powerlevel11k?style=flat-square&label=%E2%98%85&labelColor=1e1e2e&color=f9e2af) | Prompt engine after p10k: pty host, transparent proxy, multi-line header, presets | ![Rust](https://img.shields.io/badge/-Rust-fab387?style=flat-square&logo=rust&logoColor=1e1e2e) |
+| [**powerlevel11k**](https://github.com/Qaaxaap/powerlevel11k) ![stars](https://img.shields.io/github/stars/Qaaxaap/powerlevel11k?style=flat-square&label=%E2%98%85&labelColor=1e1e2e&color=f9e2af) | Prompt engine after p10k: pty host, transparent proxy, three crates, gitstatusd-compatible daemon | ![Rust](https://img.shields.io/badge/-Rust-fab387?style=flat-square&logo=rust&logoColor=1e1e2e) |
 | [**Tuack-GUI**](https://github.com/tuackng/Tuack-GUI) ![stars](https://img.shields.io/github/stars/tuackng/Tuack-GUI?style=flat-square&label=%E2%98%85&labelColor=1e1e2e&color=f9e2af) | Cross-platform GUI for setting OI/ICPC problems on tuack-ng: project tree, `conf.json` forms, command buttons | ![TypeScript](https://img.shields.io/badge/-TypeScript-89b4fa?style=flat-square&logo=typescript&logoColor=1e1e2e) |
 | [**tuack-vscode**](https://github.com/Qaaxaap/tuack-vscode) ![stars](https://img.shields.io/github/stars/Qaaxaap/tuack-vscode?style=flat-square&label=%E2%98%85&labelColor=1e1e2e&color=f9e2af) | VS Code and VSCodium front-end for tuack-ng, driven by `tuack-ng-rpc` | ![TypeScript](https://img.shields.io/badge/-TypeScript-89b4fa?style=flat-square&logo=typescript&logoColor=1e1e2e) |
 | [**d2l-learning**](https://github.com/Qaaxaap/d2l-learning) ![stars](https://img.shields.io/github/stars/Qaaxaap/d2l-learning?style=flat-square&label=%E2%98%85&labelColor=1e1e2e&color=f9e2af) | Study log for Dive into Deep Learning: notes, exercises and self-check assertions | ![Python](https://img.shields.io/badge/-Python-74c7ec?style=flat-square&logo=python&logoColor=1e1e2e) |
