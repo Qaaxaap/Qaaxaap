@@ -31,6 +31,12 @@ S, S_SMALL = SIZE / UPEM, SIZE_SMALL / UPEM
 CELL = (ASC - DESC) * S                     # 19.8px terminal cell at 15px
 CELL_SMALL = (ASC - DESC) * S_SMALL
 
+# the logo is drawn smaller than the module list beside it: same glyphs, smaller
+# cell, so it shrinks in both dimensions while the text on the right stays put
+LOGO_SIZE = 11
+S_LOGO = LOGO_SIZE / UPEM
+CELL_LOGO = (ASC - DESC) * S_LOGO
+
 def adv(ch):
     g = cmaps[False].get(ord(ch))
     return (hmtx[g][0] if g else 600) * S
@@ -55,7 +61,10 @@ def c256(n):
 C = dict(frame=c256(240), sep=c256(244), dirn=c256(31), dira=c256(39), prompt=c256(76), time=c256(66),
          ok=c256(70), bg=c256(236), gap=c256(240), white=c256(255), sapphire=c256(74),
          text='#cdd6f4', out='#a6adc8', name='#89b4fa', quote='#cba6f7',
-         peach='#fab387', blue='#89b4fa', teal='#94e2d5', hdr='#6c7086')
+         peach='#fab387', blue='#89b4fa', teal='#94e2d5', hdr='#6c7086',
+         # zsh-syntax-highlighting paints the command itself green; #00cd00 is the
+         # ANSI green this terminal reports (SGR 32 in the fastfetch capture)
+         cmd='#00cd00')
 
 L_PLAIN = [('╭─', C['frame'], 0, 0),
            (' ', C['white'], 0, 1),                    # space before the os icon
@@ -83,8 +92,6 @@ TITLE = 'qaaxaap@lfs: ~/Projects/Qaaxaap'
 
 from ff_rows import LOGO_ROWS as FF_LOGO, FIELD_ROWS as FF_FIELDS   # real capture, bare pty
 
-FF_CMD = ' fastfetch'
-
 # the capture carries the colours the terminal emitted against black. The logo's
 # body colour was lifted for that black terminal, so it goes back to pure black
 # here: on this banner it reads as the darker part of the mark, which is enough.
@@ -92,15 +99,18 @@ FF_LIFT = {'#333333': '#000000', None: C['text']}
 
 ROWS = [
     ('header', L_PLAIN, right_stat('18:36:50')),
-    ('text', [('╰─', C['frame'], 0, 0), ('❯', C['prompt'], 0, 0), (' whoami', C['text'], 0, 0)]),
+    ('text', [('╰─', C['frame'], 0, 0), ('❯', C['prompt'], 0, 0),
+              (' ', C['text'], 0, 0), ('whoami', C['cmd'], 0, 0)]),
     ('text', [('Qaaxaap', C['name'], 1, 0), (' — Rust · C++ · Nix · Wayland', C['out'], 0, 0)]),
     ('blank',),
     ('header', L_PLAIN, right_stat('18:36:51')),
-    ('text', [('╰─', C['frame'], 0, 0), ('❯', C['prompt'], 0, 0), (FF_CMD, C['text'], 0, 0)]),
+    ('text', [('╰─', C['frame'], 0, 0), ('❯', C['prompt'], 0, 0),
+              (' ', C['text'], 0, 0), ('fastfetch', C['cmd'], 0, 0)]),
     ('ffblock',),
     ('blank',),
     ('header', L_PLAIN, right_stat('18:36:52')),
-    ('text', [('╰─', C['frame'], 0, 0), ('❯', C['prompt'], 0, 0), (' ls ~/projects', C['text'], 0, 0)]),
+    ('text', [('╰─', C['frame'], 0, 0), ('❯', C['prompt'], 0, 0),
+              (' ', C['text'], 0, 0), ('ls', C['cmd'], 0, 0), (' ~/projects', C['text'], 0, 0)]),
     ('text', [('powerlevel11k', C['peach'], 0, 0), ('  tuack-ng', C['blue'], 0, 0),
               ('  d2l-learning', C['teal'], 0, 0)]),
 ]
@@ -108,12 +118,12 @@ ROWS = [
 X0, Y0, X_END = 30, 46 + 6 + ASC * S, 970
 
 
-def place(segs, x0):
+def place(segs, x0, s=S):
     """char stream + background spans (exact cell edges) for one row"""
     out, spans, cur, x = [], [], None, x0
     for text, fill, bold, bgflag in segs:
         for ch in text:
-            w = adv(ch)
+            w = 600 * s
             out.append((ch, x, fill, bold))
             if bgflag:
                 if cur is None:
@@ -129,7 +139,7 @@ def place(segs, x0):
     return out, spans, x
 
 
-FF_X = X0 + 41 * adv(' ')          # module list starts where the logo region ends
+FF_X = X0 + 41 * (600 * S_LOGO)    # module list starts where the smaller logo ends
 
 rects, used, body, y = [], {}, [], Y0
 for row in ROWS:
@@ -147,22 +157,29 @@ for row in ROWS:
         gx = g0 + ((g1 - g0) - n * adv('·')) / 2
         line = left + [(ch, gx + i * adv('·'), C['gap'], 0) for i, ch in enumerate('·' * n)] + right
     elif row[0] == 'ffblock':
-        # logo on the left, module list on the right; the shorter column is
-        # padded with blank lines so the two stay vertically centred
-        n_ff = max(len(FF_LOGO), len(FF_FIELDS))
+        # logo on the left at its own size, module list on the right at the
+        # normal cell; both blocks centre against the taller one
+        # fastfetch has no field for the theme in use, so this line is added by hand
+        rows = list(FF_FIELDS) + [
+            [('Locale: ', '#555555', 1), ('zh_CN.UTF-8', C['text'], 0)],
+            [('Shell theme: ', '#555555', 1), ('powerlevel11k ', C['text'], 0), ('1.0.0-alpha.1', C['out'], 0)],
+        ]
+        logo_h = len(FF_LOGO) * CELL_LOGO
+        field_h = len(rows) * CELL
+        block_h = max(logo_h, field_h)
         for i, r in enumerate(FF_LOGO):
-            ys = y + (n_ff - len(FF_LOGO)) / 2 * CELL + i * CELL
-            for ch, x, fill, bold in place([(t, FF_LIFT.get(c, c), b, 0) for t, c, b in r], X0)[0]:
+            ys = y + (block_h - logo_h) / 2 + i * CELL_LOGO
+            for ch, x, fill, bold in place([(t, FF_LIFT.get(c, c), b, 0) for t, c, b in r], X0, S_LOGO)[0]:
                 if ch != ' ':
                     used[(ch, bold)] = None
-                    body.append((ys, ch, x, fill, bold))
-        for i, r in enumerate(FF_FIELDS):
-            ys = y + (n_ff - len(FF_FIELDS)) / 2 * CELL + i * CELL
-            for ch, x, fill, bold in place([(t, FF_LIFT.get(c, c), b, 0) for t, c, b in r], FF_X)[0]:
+                    body.append((ys, ch, x, fill, bold, S_LOGO))
+        for i, r in enumerate(rows):
+            ys = y + (block_h - field_h) / 2 + i * CELL
+            for ch, x, fill, bold in place([(t, FF_LIFT.get(c, c), b, 0) for t, c, b in r], FF_X, S)[0]:
                 if ch != ' ':
                     used[(ch, bold)] = None
-                    body.append((ys, ch, x, fill, bold))
-        y += n_ff * CELL
+                    body.append((ys, ch, x, fill, bold, S))
+        y += block_h
         continue
     else:
         line, _, _ = place(row[1], X0)
@@ -170,7 +187,7 @@ for row in ROWS:
         if ch == ' ':
             continue
         used[(ch, bold)] = None
-        body.append((y, ch, x, fill, bold))
+        body.append((y, ch, x, fill, bold, S))
     y += CELL
 
 title_x = (1000 - len(TITLE) * adv('Q')) / 2
@@ -196,14 +213,15 @@ def pid(ch, bold):
 
 defs = '\n'.join(f'    <path id="{pid(c, b)}" d="{d}"/>' for (c, b), d in sorted(paths.items()))
 
+body.sort(key=lambda r: (r[0], r[5]))
 rows_svg, i = [], 0
 while i < len(body):
-    yl, seg, j = body[i][0], [], i
-    while j < len(body) and body[j][0] == yl:
-        _, ch, x, fill, bold = body[j]
-        seg.append(f'<use xlink:href="#{pid(ch, bold)}" x="{x / S:.0f}" fill="{fill}"/>')
+    yl, sc, seg, j = body[i][0], body[i][5], [], i
+    while j < len(body) and body[j][0] == yl and body[j][5] == sc:
+        _, ch, x, fill, bold, _s = body[j]
+        seg.append(f'<use xlink:href="#{pid(ch, bold)}" x="{x / sc:.0f}" fill="{fill}"/>')
         j += 1
-    rows_svg.append(f'  <g transform="translate(0 {yl:.2f}) scale({S} {-S})">' + ''.join(seg) + '</g>')
+    rows_svg.append(f'  <g transform="translate(0 {yl:.2f}) scale({sc} {-sc})">' + ''.join(seg) + '</g>')
     i = j
 
 title_baseline = (46 - CELL_SMALL) / 2 + ASC * S_SMALL
