@@ -101,8 +101,8 @@ ROWS = [
     ('blank',),
     ('header', L_PLAIN, right_stat('18:36:52')),
     ('text', [('╰─', C['frame'], 0, 0), ('❯', C['prompt'], 0, 0), (' ls ~/projects', C['text'], 0, 0)]),
-    ('text', [('powerlevel11k', C['peach'], 0, 0), ('  Tuack-GUI', C['blue'], 0, 0),
-              ('  tuack-vscode', C['teal'], 0, 0), ('  d2l-learning', C['sapphire'], 0, 0)]),
+    ('text', [('powerlevel11k', C['peach'], 0, 0), ('  tuack-ng', C['blue'], 0, 0),
+              ('  d2l-learning', C['teal'], 0, 0)]),
 ]
 
 X0, Y0, X_END = 30, 46 + 6 + ASC * S, 970
