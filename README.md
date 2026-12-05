@@ -29,6 +29,8 @@ I maintain **[powerlevel11k](https://github.com/Qaaxaap/powerlevel11k)**, a prom
 
 ## How I work
 
+<a href="https://github.com/vibesdk/vibe-scale/blob/main/scale/vibe-1.md"><img alt="Vibe-Scale 1.0 (V1|U1|T0): AI-assisted, spot-checked" src="https://img.shields.io/badge/Vibe--Scale%201.0(V1%7CU1%7CT0)-AI--assisted%2C%20spot--checked-1f77b4"></a>
+
 - I use AI agents (DeepSeek Harness, `deepseek-v4.1-flash`) as pair programmers. I know Rust well enough to review what they write. Without that review it is wish coding, not vibe coding.
 - When a tool is missing or wrong in my setup, I send a PR or patch it myself. I often do that with DeepSeek, instead of working around the problem.
 - Contributions and co-maintainers are welcome. I am still learning as well, so rough patches are fine. 😄
